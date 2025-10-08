@@ -59,7 +59,7 @@ kernel_egreedy_single_index_qv <- function(
     for (i in 1:arms) {
       w_i <- ifelse(arm_select[1:t] == i, 1 / pmax(prob_mat[1:t, i], prob_floor), 0)
       A <- (t(U) %*% (U * w_i)) / t + lamB(t) * diag(d)
-      A <- A + 1e-8 * diag(d)
+      A <- A + 1e-8 * diag(d)                                                   #small ridge to stabilize raw beta estimates.
       b <- drop(t(U) %*% (y[1:t] * w_i)) / t
       
       beta_raw <- tryCatch(solve(A, b), error = function(e) MASS::ginv(A) %*% b)
@@ -108,7 +108,7 @@ kernel_egreedy_single_index_qv <- function(
     sel <- pick_arm_eps(vals, eps)
     a_t1 <- sel$arm
     arm_select[t + 1] <- a_t1
-    prob_mat[t + 1, ] <- sel$probs          # store the whole probability vector
+    prob_mat[t + 1, ] <- sel$probs          # store the whole probability vector; previously stored only pulled arm’s probability.
     y[t + 1] <- ftrue[t + 1, a_t1] + stats::rnorm(1, 0, sig)
     
     # (5) regret
@@ -118,7 +118,7 @@ kernel_egreedy_single_index_qv <- function(
   }
   
   ## ---------- QV covariance & studentized stats ----------
-  if (is.null(infer_times)) infer_times = round(seq(max(150, T0 + 10), T - 1, length.out = 8))
+  if (is.null(infer_times)) infer_times = round(seq(max(150, T0 + 10), T - 1, length.out = 8)).  #Inference times start later; ensures CLT approximation has kicked in.
   infer_times <- sort(unique(infer_times[infer_times >= T0 & infer_times <= T]))
   
   V_qv <- vector("list", arms)

@@ -2,6 +2,7 @@ rm(list = ls())
 setwd(dirname(rstudioapi::getActiveDocumentContext()$path))
 source("helper_functions2.R")
 source("kernel_single_index_bandits2.R")
+library(ggplot2)
 
 ## =========================================================
 ## ============ PROBLEM SPECIFICATION ======================
@@ -52,10 +53,10 @@ gam_fixed   <- NULL
 ## Exploration and regularization
 eps_sched <- function(t) {                       # more exploration early & a floor
   val <- 0.25 * t^(-0.15)
-  max(0.12, min(0.35, val))                      # ε_t ∈ [0.12, 0.35]
+  max(0.12, min(0.35, val))                      # eps_t ∈ [0.12, 0.35]
 }
 lamK      <- function(t) 1e-3                    # KRR ridge
-lamB      <- function(t) 2e-3                    # β ridge (slightly higher than before)
+lamB      <- function(t) 2e-3                    # beta ridge (slightly higher than before)
 
 alpha_rate <- 0.5
 infer_ts   <- round(seq(200, T-1, length.out = 8))  # start inference later
@@ -111,14 +112,42 @@ coverage_df <- data.frame(
 load("regret_mean.Rda")
 load("regret_se.Rda")
 load("coverage_df.Rda")
-plot(1:T, regret_mean, type = "l", lwd = 2, col = "blue",
-     ylim = range(c(regret_mean - 2 * regret_se, regret_mean + 2 * regret_se)),
-     xlab = "Time", ylab = "Cumulative Regret", main = "Average Regret ± 2 SE")
-lines(1:T, regret_mean + 2 * regret_se, col = "blue", lty = 2)
-lines(1:T, regret_mean - 2 * regret_se, col = "blue", lty = 2)
+library(ggplot2)
 
-print(coverage_df)
+## --- Regret plot (mean ± 2 SE) ---
+df_regret <- data.frame(
+  t   = 1:T,
+  mean = regret_mean,
+  lo   = regret_mean - 2 * regret_se,
+  hi   = regret_mean + 2 * regret_se
+)
 
-plot(coverage_df$t, coverage_df$coverage, type = "b", pch = 19, ylim = c(0,1),
-     xlab = "Time t", ylab = "Coverage Probability", main = "Empirical Coverage (Arm 1)")
-abline(h = 0.95, col = "red", lty = 2)
+p_regret <- ggplot(df_regret, aes(x = t, y = mean)) +
+  geom_ribbon(aes(ymin = lo, ymax = hi), alpha = 0.25) +
+  geom_line(size = .5) +
+  labs(
+    title = "Average Cumulative Regret \u00B1 2 SE",
+    x = "Time",
+    y = "Cumulative Regret"
+  ) +
+  theme_minimal(base_size = 12)
+
+print(p_regret)
+
+## --- Coverage plot (with nominal 0.95 line) ---
+# coverage_df must have columns: t, coverage
+p_cov <- ggplot(coverage_df, aes(x = t, y = coverage)) +
+  geom_hline(yintercept = 0.95, linetype = 2, color = 'red') +
+  geom_point(size = 2) +
+  geom_line() +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(
+    title = "Empirical Coverage (Arm 1)",
+    x = "Time t",
+    y = "Coverage Probability"
+  ) +
+  theme_minimal(base_size = 12)
+
+print(p_cov)
+ggsave("regret_mean_ci.png", p_regret, width = 7, height = 4, dpi = 300)
+ggsave("coverage_probability.png", p_cov, width = 7, height = 4, dpi = 300)

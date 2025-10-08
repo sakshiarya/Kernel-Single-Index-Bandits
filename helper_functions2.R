@@ -34,8 +34,8 @@ pick_arm_eps <- function(vals, eps) {
 ## Returns V_t that estimates Var( t^{alpha} (beta_hat_raw - beta) ).
 qv_cov_for_arm <- function(
     X, y, arm_select, prob_mat, i, t, beta_hat_it,
-    lam_beta_t, alpha_rate, prob_floor = 0.05,             # ↑ more conservative
-    ridge_eps = 5e-8, fs_correction = TRUE
+    lam_beta_t, alpha_rate, prob_floor = 0.05,             # prevents extreme weights. more conservative
+    ridge_eps = 5e-8, fs_correction = TRUE                 # slightly larger ridge stabilizers
 ) {
   d <- ncol(X)
   
@@ -68,9 +68,9 @@ qv_cov_for_arm <- function(
   # Symmetrize + small ridge
   V <- (V + t(V)) / 2
   if (fs_correction && t > d) {
-    V <- (t / (t - d)) * V                       # HC-style finite-sample bump
+    V <- (t / (t - d)) * V                       # Finite-sample correction in Quad variation
   }
-  V + 1e-10 * diag(d)
+  V + 1e-10 * diag(d)                            # Guard against degenerate covariance
 }
 
 ### ---------- Coverage for the raw beta (optional) ----------
