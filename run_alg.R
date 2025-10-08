@@ -1,6 +1,8 @@
+rm(list = ls())
+setwd(dirname(rstudioapi::getActiveDocumentContext()$path))
 # Load helper and algorithm scripts
 source("helper_functions.R")
-source("kernel_single_index_bandits_Sep23.R")
+source("kernel_single_index_bandits.R")
 
 ## =========================================================
 ## ============ YOUR PROBLEM SPECIFICATION =================
