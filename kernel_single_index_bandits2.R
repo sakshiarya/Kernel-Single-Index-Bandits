@@ -118,7 +118,7 @@ kernel_egreedy_single_index_qv <- function(
   }
   
   ## ---------- QV covariance & studentized stats ----------
-  if (is.null(infer_times)) infer_times = round(seq(max(150, T0 + 10), T - 1, length.out = 8)).  #Inference times start later; ensures CLT approximation has kicked in.
+  if (is.null(infer_times)) infer_times = round(seq(max(150, T0 + 10), T - 1, length.out = 8))  #Inference times start later; ensures CLT approximation has kicked in.
   infer_times <- sort(unique(infer_times[infer_times >= T0 & infer_times <= T]))
   
   V_qv <- vector("list", arms)
