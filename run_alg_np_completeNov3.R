@@ -1,7 +1,7 @@
 rm(list = ls())
 setwd(dirname(rstudioapi::getActiveDocumentContext()$path))
-source("helper_functions_Oct27.R")
-source("kernel_single_index_bandits_Oct31_np_compare.R")
+source("helper_functions_np_complete_Nov3.R")
+source("kernel_single_index_bandits_np_complete.R")
 library(ggplot2)
 library(profvis)
 ## =========================================================
