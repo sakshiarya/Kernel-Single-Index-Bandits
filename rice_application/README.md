@@ -2,11 +2,22 @@
 
 This directory contains the R code and data for reproducing the Rice Classification application in *Kernel Single-Index Bandits: Estimation, Inference, and Learning*. It includes sequential classification, inference at a fixed index value, inference at a fixed covariate vector, and diagnostic plots.
 
-**Run all commands below from the `rice_application_complete/` directory.** The scripts use relative paths.
+**Run all commands below from the `rice_application/` directory.** The scripts use relative paths.
 
 ## Requirements
 
 R with the packages required by the scripts (including `ggplot2`, `dplyr`, `tidyr`, and `patchwork` for plotting). The dataset is included at `data/RiceClassificationdata.csv`. Run `bash run_pipeline.sh check` to check the environment. SLURM is needed only to regenerate multiple replications on a cluster.
+
+## Data Source and Citation
+
+The Rice (Cammeo and Osmancik) dataset was obtained from the
+UCI Machine Learning Repository and is included in `data/RiceClassificationdata.csv`.
+
+**Citation:**
+
+Cinar, I., & Koklu, M. (2019). *Rice (Cammeo and Osmancik)*.
+UCI Machine Learning Repository.
+https://doi.org/10.24432/C5MW4Z
 
 ## Reproduce the figures from saved results
 
