@@ -18,13 +18,13 @@ iso_path <- "simulation_output/main_simulation_all.rds"
 isotropic <- NULL
 if (file.exists(iso_path)) {
   main_runs <- readRDS(iso_path)
-  isotropic <- main_runs[["rho030_nu050"]]
+  isotropic <- main_runs[["rho030_gam070"]]
   if (is.null(isotropic)) warning("Matching isotropic setting not found; plotting correlated only.")
 }
 
-runs <- list("Correlated Gaussian" = correlated)
-if (!is.null(isotropic)) runs <- list("Isotropic Gaussian" = isotropic,
-                                     "Correlated Gaussian" = correlated)
+runs <- list("Correlated" = correlated)
+if (!is.null(isotropic)) runs <- list("Isotropic" = isotropic,
+                                     "Correlated" = correlated)
 design_levels <- names(runs)
 
 # Identical to the original publication-ready theme.
@@ -123,8 +123,8 @@ plot_coverage <- function(y, lo, hi, ylabel, filename) {
                   linewidth = 0.30, alpha = 0.60) +
     geom_line(linewidth = 0.8) + geom_point(size = 1.5) +
     facet_wrap(~ arm_label, nrow = 1) +
-    coord_cartesian(ylim = c(0.85, 1.00)) +
-    scale_y_continuous(breaks = seq(0.85, 1.00, by = 0.05)) +
+    coord_cartesian(ylim = c(min(0.85, floor(20 * min(z$lower, na.rm = TRUE)) / 20), 1.00)) +
+    scale_y_continuous(breaks = seq(0, 1.00, by = 0.05)) +
     labs(x = "Time", y = ylabel) + theme_ksiege()
   save_plot(p, filename)
 }
@@ -206,7 +206,7 @@ plot_qq <- function(obj, kind) {
   }
 }
 for (label in design_levels) {
-  suffix <- if (label == "Isotropic Gaussian") "isotropic" else "correlated"
+  suffix <- if (label == "Isotropic") "isotropic" else "correlated"
   save_plot(plot_qq(runs[[label]], "index_wald"), paste0("index_wald_qq_", suffix, ".pdf"))
   save_plot(plot_qq(runs[[label]], "link_z"), paste0("link_z_qq_", suffix, ".pdf"))
 }

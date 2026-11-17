@@ -88,6 +88,11 @@ kernel_egreedy_single_index <- function(
         init_params[[i]], i, data_setting
       )
     }
+
+    # Regret R_t includes the warm-start rounds (Section 6).
+    inst_regret <- max(ftrue[tt, ]) - ftrue[tt, a]
+    regret[tt] <- (if (tt > 1L) regret[tt - 1L] else 0) + inst_regret
+    avg_regret[tt] <- regret[tt] / tt
   }
   
   # ---------- Main sequential loop ----------

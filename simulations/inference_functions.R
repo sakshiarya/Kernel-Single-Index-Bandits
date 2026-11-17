@@ -9,8 +9,9 @@
 #      first-stage influence from the current paper draft;
 #   3. diagnostic decomposition of the feasible link variance into
 #         Omega_KRR + Omega_beta + 2 Omega_cross;
-#   4. a plug-in diagnostic for the relative-remainder condition
-#         lambda_t^{-2} t^{-(1-rho)/2} Omega^{-1/2};
+#   4. a plug-in diagnostic for the remainder condition of Corollary 2,
+#         N_i(lambda) lambda^{-a} {1 + ||A_i(lambda)^{-1/2} K_{u_x}||^2}
+#           / (t^{1-rho} Omega^x);
 #   5. simulation-only fully oracle-index KRR diagnostics using
 #      beta_true in both the oracle point estimator and its variance.
 #
@@ -208,7 +209,8 @@ link_inference_fixed_context <- function(
     sigma = 1, l = 1, v = 2.5,
     beta_true = NULL,
     f_true_x = NULL,
-    numerical_ridge = 1e-10
+    numerical_ridge = 1e-10,
+    feature_exponent = 0.1
 ) {
   
   kernel <- match.arg(kernel)
@@ -622,25 +624,32 @@ link_inference_fixed_context <- function(
   }
   
   # ----------------------------------------------------------
-  # Relative-remainder-condition diagnostic.
+  # Remainder-condition diagnostic (Corollary 2).
   #
-  # The feasible CLT requires a condition of the form
+  # Corollary 2 requires
   #
-  #   lambda_t^{-2} t^{-(1-rho)/2}  (Omega^x_{i,lambda_t})^{-1/2}  -> 0.
+  #   N_i(lambda_t) lambda_t^{-a} {1 + ||A_i(lambda_t)^{-1/2} K_{u_x}||_K^2}
+  #     / (t^{1-rho} Omega^x_{i,lambda_t})  -> 0,
   #
-  # We report its direct plug-in analogue.
+  # where a is the exponent of Assumption 4 (any a in (0,1] for the ball
+  # design and the Gaussian kernel, Lemma S.6).  We report its plug-in
+  # analogue, with N_hat(lambda_t) = tr{Sigma_hat (Sigma_hat + lambda_t I)^{-1}}
+  # and ||A_hat^{-1/2} K_{u_hat_x}||_K^2 = v_hat_x(u_hat_x).
   #
   # IMPORTANT:
-  # This is NOT an estimated remainder.
+  # This is NOT an estimated remainder; it is the scale that the
+  # condition requires to be small.
   # ----------------------------------------------------------
+  
+  N_hat <- effective_dimension_hat(fit)
   
   remainder_scale <- if (
     is.finite(Omega_hat_x) &&
     Omega_hat_x > 0
   ) {
-    lambda_t^(-2) *
-      t^(-(1 - rho) / 2) /
-      sqrt(Omega_hat_x)
+    N_hat * lambda_t^(-feature_exponent) *
+      (1 + max(vx$v_at_x, 0)) /
+      (t^(1 - rho) * Omega_hat_x)
   } else {
     Inf
   }
@@ -752,8 +761,10 @@ link_inference_fixed_context <- function(
     reconstruction_error = as.numeric(reconstruction_error),
     decomposition_error = as.numeric(decomposition_error),
     
-    # Relative-remainder-condition diagnostic
-    remainder_scale = as.numeric(remainder_scale)
+    # Remainder-condition diagnostic (Corollary 2)
+    remainder_scale = as.numeric(remainder_scale),
+    effective_dim = as.numeric(N_hat),
+    feature_exponent = feature_exponent
   )
   
   # ----------------------------------------------------------
@@ -810,7 +821,8 @@ link_inference_future_context <- function(
     sigma = 1, l = 1, v = 2.5,
     beta_true = NULL,
     f_true_next = NULL,
-    numerical_ridge = 1e-10
+    numerical_ridge = 1e-10,
+    feature_exponent = 0.1
 ) {
   
   if (t + 1L > nrow(X)) {
@@ -836,7 +848,8 @@ link_inference_future_context <- function(
     v = v,
     beta_true = beta_true,
     f_true_x = f_true_next,
-    numerical_ridge = numerical_ridge
+    numerical_ridge = numerical_ridge,
+    feature_exponent = feature_exponent
   )
 }
 
@@ -865,7 +878,8 @@ link_inference_fixed_u <- function(
     adaptive_bandwidth = FALSE,
     sigma = 1, l = 1, v = 2.5,
     f_true_u = NULL,
-    numerical_ridge = 1e-10
+    numerical_ridge = 1e-10,
+    feature_exponent = 0.1
 ) {
   
   kernel <- match.arg(kernel)
@@ -1136,16 +1150,21 @@ link_inference_fixed_u <- function(
   }
   
   # ----------------------------------------------------------
-  # Relative-remainder-condition diagnostic
+  # Remainder-condition diagnostic: plug-in analogue of (C7) with
+  # G = (K_u),
+  #   N_i(lambda_t) lambda_t^{-a} ||A_i(lambda_t)^{-1/2} K_u||_K^2
+  #     / (t^{1-rho} Omega_{i,lambda_t}(u)).
+  # Not an estimated remainder.
   # ----------------------------------------------------------
+  
+  N_hat <- effective_dimension_hat(fit)
   
   remainder_scale <- if (
     is.finite(Omega_hat) &&
     Omega_hat > 0
   ) {
-    lambda_t^(-2) *
-      t^(-(1 - rho) / 2) /
-      sqrt(Omega_hat)
+    N_hat * lambda_t^(-feature_exponent) * max(vu$v_at_x, 0) /
+      (t^(1 - rho) * Omega_hat)
   } else {
     Inf
   }

@@ -19,8 +19,8 @@ iso_file <- "simulation_output/main_simulation_all.rds"
 iso <- NULL
 if (file.exists(iso_file)) {
   main_runs <- readRDS(iso_file)
-  iso <- main_runs[["rho030_nu050"]]
-  if (is.null(iso)) warning("Isotropic rho030_nu050 setting missing; drawing correlated-only figures.")
+  iso <- main_runs[["rho030_gam070"]]
+  if (is.null(iso)) warning("Isotropic rho030_gam070 setting missing; drawing correlated-only figures.")
 } else {
   message("No isotropic combined RDS found; drawing correlated-only figures.")
 }
@@ -41,8 +41,8 @@ theme_ksiege <- function(base_size = 11) {
           plot.margin = margin(5.5, 8, 5.5, 5.5))
 }
 
-runs <- list("Correlated Gaussian" = obj)
-if (!is.null(iso)) runs <- c(list("Isotropic Gaussian" = iso), runs)
+runs <- list("Correlated" = obj)
+if (!is.null(iso)) runs <- c(list("Isotropic" = iso), runs)
 labels <- names(runs)
 
 get_summary <- function(which = c("summary", "regret_summary")) {
@@ -139,4 +139,4 @@ for (a in seq_len(obj$settings$L)) {
 }
 
 cat("Saved figures to:", fig_dir, "\n")
-if (!is.null(iso)) cat("Plots compare correlated and isotropic Gaussian runs.\n")
+if (!is.null(iso)) cat("Plots compare correlated and isotropic runs.\n")

@@ -3,27 +3,23 @@
 #SBATCH -o logs/correlated_%A_%a.out
 #SBATCH -e logs/correlated_%A_%a.err
 #SBATCH --array=1-40%10
-#SBATCH --time=04:00:00
+#SBATCH --time=01:00:00
 #SBATCH -N 1
 #SBATCH -c 1
 #SBATCH --mem=4G
 
 # ============================================================
-# K-SIEGE correlated Gaussian robustness simulations
+# K-SIEGE correlated-covariate robustness simulations
 #
 # Each array task runs 10 Monte Carlo replications.
-# Correlated Gaussian contexts:
-#
-#   X_t ~ N(0, Sigma_X),
-#
-# where
+# Contexts: elliptical ball design with covariance
 #
 #   Sigma_X = [1.0  0.5
 #              0.5  1.0].
 #
 # Representative tuning:
-#   rho = 0.30
-#   nu  = 0.50
+#   rho   = 0.30
+#   gamma = 0.70   (lambda_t = 0.1 t^{-gamma(1-rho)})
 # ============================================================
 
 module load R

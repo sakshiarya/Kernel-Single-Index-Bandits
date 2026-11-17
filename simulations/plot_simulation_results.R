@@ -95,16 +95,16 @@ make_all_plots <- function(obj, output_dir) {
 }
 
 combine_sensitivity_summary <- function(objects, parameter) {
-  stopifnot(parameter %in% c("rho", "nu"))
+  stopifnot(parameter %in% c("rho", "gamma", "nu"))
   out <- lapply(objects, function(obj) {
     z <- obj$summary
-    z$rho <- obj$settings$rho; z$nu <- obj$settings$nu
+    z$rho <- obj$settings$rho; z$gamma <- obj$settings$gamma; z$nu <- obj$settings$nu
     z
   })
   do.call(rbind, out)
 }
 
-plot_sensitivity_final <- function(objects, parameter = c("rho", "nu"), metric,
+plot_sensitivity_final <- function(objects, parameter = c("rho", "gamma", "nu"), metric,
                                    file, ylab, nominal = NULL) {
   parameter <- match.arg(parameter)
   z <- combine_sensitivity_summary(objects, parameter)
@@ -121,7 +121,7 @@ plot_sensitivity_final <- function(objects, parameter = c("rho", "nu"), metric,
   grDevices::dev.off()
 }
 
-make_sensitivity_plots <- function(objects, parameter = c("rho", "nu"), output_dir) {
+make_sensitivity_plots <- function(objects, parameter = c("rho", "gamma", "nu"), output_dir) {
   parameter <- match.arg(parameter); dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
   plot_sensitivity_final(objects, parameter, "link_coverage", file.path(output_dir, "link_coverage_final.pdf"), "Final-time link coverage", .95)
   plot_sensitivity_final(objects, parameter, "sd_link_z", file.path(output_dir, "link_z_sd_final.pdf"), "Final-time SD of link Z", 1)

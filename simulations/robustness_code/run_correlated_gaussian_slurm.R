@@ -1,20 +1,28 @@
 # ============================================================
-# Correlated-Gaussian robustness simulation for K-SIEGE
+# Correlated-covariate robustness simulation for K-SIEGE
 #
-# Contexts:
-#   X_t ~ N(0, Sigma_X),
+# Contexts: the elliptical version of the ball design of the main
+# study,
 #
-# where
+#   X_t = r Z_t R,   R^T R = Sigma_X,   Sigma_X = [ 1.0  0.5
+#                                                   0.5  1.0 ],
 #
-#   Sigma_X = [ 1.0  0.5
-#               0.5  1.0 ].
+# where Z_t has density proportional to (1 - ||z||^2)^phi on the unit
+# ball and r = sqrt(d + 2 phi + 2).  Thus X_t has mean zero and
+# covariance Sigma_X, as in the earlier correlated Gaussian design, and
+# density proportional to {1 - x^T Sigma_X^{-1} x / r^2}^phi with score
 #
-# The corresponding Gaussian score is
+#   S(x) = 2 phi Sigma_X^{-1} x / (r^2 - x^T Sigma_X^{-1} x).
 #
-#   S(x) = Sigma_X^{-1} x.
+# The links are f_i = Sigma_i f~_i with the same f~_i as in the main
+# study; since Sigma_i depends on the index distribution, which now
+# differs between arms, the links differ slightly from the main study.
+# The design is not spherically symmetric, which is the point of this
+# robustness check.  (File and folder names keep "gaussian" for
+# continuity with the earlier version.)
 #
 # We use the representative tuning configuration
-#   (rho, nu) = (0.30, 0.50).
+#   (rho, gamma) = (0.30, 0.70),  lambda_t = c_lambda t^{-gamma(1-rho)}.
 #
 # One SLURM task runs 10 Monte Carlo replications.
 #
@@ -25,6 +33,10 @@
 # block 2  -> replications 20011--20020
 # ...
 # block 50 -> replications 20491--20500
+#
+# Optional environment variables: KSIEGE_T [1000],
+# KSIEGE_REPS_PER_BLOCK [10], KSIEGE_CORR_OUTPUT_DIR
+# [robustness_code/simulation_output/correlated_gaussian_reps].
 # ============================================================
 
 args <- commandArgs(trailingOnly = TRUE)
@@ -37,12 +49,19 @@ if (length(args) < 1L) {
 
 block_id <- as.integer(args[1])
 
+env_int <- function(name, default) {
+  v <- Sys.getenv(name, "")
+  if (nzchar(v)) as.integer(v) else as.integer(default)
+}
+
+reps_per_block <- env_int("KSIEGE_REPS_PER_BLOCK", 10L)
+n_blocks <- ceiling(500 / reps_per_block)
+
 if (!is.finite(block_id) ||
     block_id < 1L ||
-    block_id > 50L) {
-  
+    block_id > n_blocks) {
   stop(
-    "block_id must be an integer between 1 and 50."
+    "block_id must be an integer between 1 and ", n_blocks, "."
   )
 }
 
@@ -62,7 +81,7 @@ source("simulation_functions.R")
 # Common simulation settings
 # ============================================================
 
-T <- 1000L
+T <- env_int("KSIEGE_T", 1000L)
 T0 <- 50L
 d <- 2L
 L <- 2L
@@ -80,6 +99,8 @@ infer_times <- round(
 
 eps_const <- 0.40
 c_lambda <- 0.10
+phi <- 4
+feature_exponent <- 0.10
 
 kernel_name <- "RBF_Gauss"
 adaptive_bandwidth <- FALSE
@@ -101,7 +122,7 @@ beta_true <- make_default_beta(
   min_first = 0.5
 )
 
-reward <- make_default_reward_model(L)
+
 
 
 # ============================================================
@@ -119,24 +140,17 @@ Sigma_X <- matrix(
   byrow = TRUE
 )
 
-# For X ~ N(mu_X, Sigma_X),
-#
-#   S(x) = Sigma_X^{-1}(x - mu_X).
-#
-# Since mu_X = 0 here, S(x) = Sigma_X^{-1} x.
+# Known score of the elliptical ball design.
+score_fun <- make_ball_score(d, phi, Sigma_X)
 
-score_fun <- make_gaussian_score(
-  mu_X,
-  Sigma_X
+# Links f_i = Sigma_i f~_i under this design.
+reward <- make_source_link_reward_model(
+  beta_true = beta_true,
+  d = d,
+  phi = phi,
+  Sigma_X = Sigma_X,
+  sigma_kernel = sigma_kernel
 )
-
-# If Z ~ N(0, I_d) and R^T R = Sigma_X, then
-#
-#   X = Z R
-#
-# has covariance Sigma_X.
-
-chol_Sigma_X <- chol(Sigma_X)
 
 
 # ============================================================
@@ -144,7 +158,8 @@ chol_Sigma_X <- chol(Sigma_X)
 # ============================================================
 
 rho <- 0.30
-nu <- 0.50
+gamma <- 0.70
+nu <- gamma * (1 - rho)
 
 eps_sched <- function(t) {
   eps_const * t^(-rho)
@@ -170,13 +185,7 @@ run_correlated_rep <- function(rep_id) {
   
   set.seed(50000 + rep_id)
   
-  Z <- matrix(
-    rnorm(T * d),
-    nrow = T,
-    ncol = d
-  )
-  
-  X <- Z %*% chol_Sigma_X
+  X <- sample_ball_contexts(T, d, phi, Sigma_X)
   
   
   # ----------------------------------------------------------
@@ -207,7 +216,8 @@ run_correlated_rep <- function(rep_id) {
     v_matern = v_matern,
     level = level,
     deterministic_warm_start = deterministic_warm_start,
-    X = X
+    X = X,
+    feature_exponent = feature_exponent
   )
   
   
@@ -257,8 +267,6 @@ run_correlated_rep <- function(rep_id) {
 # Replications belonging to this block
 # ============================================================
 
-reps_per_block <- 10L
-
 # Use a different replication-number range from the main
 # experiment so that the output files and random streams are
 # clearly separated.
@@ -269,10 +277,10 @@ first_rep <-
   (block_id - 1L) * reps_per_block +
   1L
 
-last_rep <-
-  first_rep +
-  reps_per_block -
-  1L
+last_rep <- min(
+  first_rep + reps_per_block - 1L,
+  seed_offset + 500L
+)
 
 rep_ids <- first_rep:last_rep
 cat("rep_ids:", paste(rep_ids, collapse = ", "), "\n")
@@ -292,8 +300,10 @@ flush.console()
 # Output directory
 # ============================================================
 
-output_dir <-
+output_dir <- Sys.getenv(
+  "KSIEGE_CORR_OUTPUT_DIR",
   "robustness_code/simulation_output/correlated_gaussian_reps"
+)
 
 dir.create(
   output_dir,
@@ -329,9 +339,10 @@ for (rep_id in rep_ids) {
   
   cat(
     sprintf(
-      "[rep %d] rho=%.2f, nu=%.2f ... ",
+      "[rep %d] rho=%.2f, gamma=%.2f (nu=%.3f) ... ",
       rep_id,
       rho,
+      gamma,
       nu
     )
   )
@@ -397,7 +408,12 @@ for (rep_id in rep_ids) {
     eps_const = eps_const,
     c_lambda = c_lambda,
     rho = rho,
+    gamma = gamma,
     nu = nu,
+    feature_exponent = feature_exponent,
+    design = "elliptical_ball",
+    phi = phi,
+    reward_info = reward$info,
     beta_true = beta_true,
     mu_X = mu_X,
     Sigma_X = Sigma_X,

@@ -2,15 +2,16 @@
 # Combine main K-SIEGE Monte Carlo simulations
 # ============================================================
 #
-# Reads the completed replication files, constructs the three
+# Reads the completed replication files, constructs the
 # setting-specific Monte Carlo objects, summarizes estimation,
 # inference, and regret, and computes additional simulation
 # diagnostics.
 #
-# Main configurations:
-#   (rho, nu) = (0.20, 0.50)
-#   (rho, nu) = (0.30, 0.50)
-#   (rho, nu) = (0.30, 0.30)
+# Main configurations, lambda_t = c_lambda t^{-gamma(1-rho)}:
+#   (rho, gamma) = (0.00, 0.70)
+#   (rho, gamma) = (0.20, 0.70)
+#   (rho, gamma) = (0.30, 0.70)
+#   (rho, gamma) = (0.30, 0.40)
 # ============================================================
 
 source("helper_functions.R")
@@ -22,7 +23,7 @@ source("plot_simulation_results.R")
 # Read completed replication files
 # ============================================================
 
-rep_dir <- "simulation_output/main_reps"
+rep_dir <- Sys.getenv("KSIEGE_OUTPUT_DIR", "simulation_output/main_reps")
 
 files <- sort(list.files(
   rep_dir,
@@ -267,6 +268,7 @@ build_object <- function(setting_name) {
   
   settings$B <- length(results)
   settings$rho <- ss$rho
+  settings$gamma <- ss$gamma
   settings$nu <- ss$nu
   settings$experiment_name <- ss$setting
   
@@ -283,7 +285,7 @@ build_object <- function(setting_name) {
 
 
 # ============================================================
-# Build the three main simulation objects
+# Build the main simulation objects
 # ============================================================
 
 objects <- setNames(
@@ -295,12 +297,7 @@ objects <- setNames(
 )
 
 
-# Give them convenient names.
-main_runs <- list(
-  rho020_nu050 = objects[["rho020_nu050"]],
-  rho030_nu050 = objects[["rho030_nu050"]],
-  rho030_nu030 = objects[["rho030_nu030"]]
-)
+main_runs <- objects
 
 
 # ============================================================
@@ -354,14 +351,14 @@ for (nm in names(main_runs)) {
 # Controlled comparison 1:
 # exploration effect
 #
-# Same nu = 0.50
-# rho = 0.20 versus 0.30
+# Same gamma = 0.70
+# rho = 0, 0.20, 0.30
 # ============================================================
 
-exploration_runs <- list(
-  rho020 = main_runs[["rho020_nu050"]],
-  rho030 = main_runs[["rho030_nu050"]]
-)
+exploration_runs <- main_runs[intersect(
+  c("rho000_gam070", "rho020_gam070", "rho030_gam070"),
+  names(main_runs)
+)]
 
 make_sensitivity_plots(
   exploration_runs,
@@ -378,17 +375,17 @@ make_sensitivity_plots(
 # regularization effect
 #
 # Same rho = 0.30
-# nu = 0.30 versus 0.50
+# gamma = 0.40 (below the range of Proposition 5) versus 0.70
 # ============================================================
 
-ridge_runs <- list(
-  nu030 = main_runs[["rho030_nu030"]],
-  nu050 = main_runs[["rho030_nu050"]]
-)
+ridge_runs <- main_runs[intersect(
+  c("rho030_gam040", "rho030_gam070"),
+  names(main_runs)
+)]
 
 make_sensitivity_plots(
   ridge_runs,
-  "nu",
+  "gamma",
   file.path(
     fig_root,
     "ridge_comparison"
@@ -410,6 +407,7 @@ main_summary <- do.call(
       
       z$setting <- nm
       z$rho <- main_runs[[nm]]$settings$rho
+      z$gamma <- main_runs[[nm]]$settings$gamma
       z$nu <- main_runs[[nm]]$settings$nu
       
       z
@@ -453,7 +451,7 @@ write.csv(
 
 
 # ============================================================
-# Regret summary for all three settings
+# Regret summary for all settings
 # ============================================================
 
 regret_summary_all <- do.call(
@@ -466,6 +464,7 @@ regret_summary_all <- do.call(
       
       z$setting <- nm
       z$rho <- main_runs[[nm]]$settings$rho
+      z$gamma <- main_runs[[nm]]$settings$gamma
       z$nu <- main_runs[[nm]]$settings$nu
       
       z
@@ -532,7 +531,7 @@ diagnose_extremes <- function(obj, top_n = 5) {
   cat("Extreme-value diagnostics\n")
   cat("Setting:", obj$settings$experiment_name, "\n")
   cat("rho =", obj$settings$rho,
-      ", nu =", obj$settings$nu,
+      ", gamma =", obj$settings$gamma,
       ", t =", tt, "\n")
   cat("====================================================\n")
   
@@ -621,10 +620,10 @@ diagnose_extremes <- function(obj, top_n = 5) {
 
 
 
-sink("simulation_output/extreme_diagnostics_rho030_nu050.txt")
+sink("simulation_output/extreme_diagnostics_rho030_gam070.txt")
 
 diagnose_extremes(
-  main_runs[["rho030_nu050"]],
+  main_runs[["rho030_gam070"]],
   top_n = 5
 )
 
@@ -684,7 +683,7 @@ summarize_linearization_remainder <- function(obj) {
 
 
 # ============================================================
-# Summarize all three settings
+# Summarize all settings
 # ============================================================
 
 remainder_summary <- do.call(
@@ -699,6 +698,7 @@ remainder_summary <- do.call(
       
       z$setting <- nm
       z$rho <- main_runs[[nm]]$settings$rho
+      z$gamma <- main_runs[[nm]]$settings$gamma
       z$nu <- main_runs[[nm]]$settings$nu
       
       z
@@ -753,7 +753,7 @@ print(
     c(
       "setting",
       "rho",
-      "nu",
+      "gamma",
       "arm",
       "n",
       "median_abs_std_lin_error",
@@ -771,7 +771,7 @@ remainder_tab <- remainder_final[
   ,
   c(
     "rho",
-    "nu",
+    "gamma",
     "arm",
     "median_abs_std_lin_error",
     "q90_abs_std_lin_error",
@@ -782,7 +782,7 @@ remainder_tab <- remainder_final[
 
 names(remainder_tab) <- c(
   "$\\rho$",
-  "$\\nu$",
+  "$\\gamma$",
   "Arm",
   "Median",
   "90th pct.",
@@ -790,8 +790,8 @@ names(remainder_tab) <- c(
   "RMS"
 )
 
-print(
-  xtable(
+if (requireNamespace("xtable", quietly = TRUE)) print(
+  xtable::xtable(
     remainder_tab,
     digits = c(0, 2, 2, 0, 3, 3, 3, 3)
   ),
@@ -819,7 +819,7 @@ make_link_diagnostic_table <- function(main_runs) {
     dat <- dat[dat$time == tt, , drop = FALSE]
     
     rho <- obj$settings$rho
-    nu  <- obj$settings$nu
+    gamma <- obj$settings$gamma
     
     # Summarize separately for each arm
     arm_results <- lapply(split(dat, dat$arm), function(z) {
@@ -853,7 +853,7 @@ make_link_diagnostic_table <- function(main_runs) {
       
       data.frame(
         rho = rho,
-        nu = nu,
+        gamma = gamma,
         arm = z$arm[1],
         
         n_valid = nrow(z),
@@ -889,7 +889,7 @@ make_link_diagnostic_table <- function(main_runs) {
   rownames(out) <- NULL
   
   out <- out[
-    order(out$rho, out$nu, out$arm),
+    order(out$rho, out$gamma, out$arm),
     ,
     drop = FALSE
   ]
@@ -912,6 +912,43 @@ print(
 
 
 # ============================================================
+# Link coverage at points where arm i is / is not optimal
+#
+# Proposition 5 proves the variance lower bound for rho > 0 only where
+# arm i is not optimal with probability bounded below, so we report the
+# future-context coverage separately by whether arm i is optimal at
+# X_{t+1}.
+# ============================================================
+
+coverage_by_optimality <- do.call(rbind, lapply(names(main_runs), function(nm) {
+  z <- main_runs[[nm]]$long
+  z <- z[z$time == max(z$time) & !is.na(z$link_cover), ]
+  out <- aggregate(
+    link_cover ~ arm + arm_optimal,
+    data = z,
+    FUN = function(x) c(coverage = mean(x), n = length(x))
+  )
+  out <- data.frame(
+    setting = nm,
+    rho = main_runs[[nm]]$settings$rho,
+    gamma = main_runs[[nm]]$settings$gamma,
+    arm = out$arm,
+    arm_optimal = out$arm_optimal,
+    coverage = out$link_cover[, "coverage"],
+    n = out$link_cover[, "n"]
+  )
+  out
+}))
+
+print(coverage_by_optimality, row.names = FALSE, digits = 3)
+
+write.csv(
+  coverage_by_optimality,
+  file.path(root, "main_link_coverage_by_optimality.csv"),
+  row.names = FALSE
+)
+
+# ============================================================
 # Save complete diagnostic results
 # ============================================================
 
@@ -927,10 +964,10 @@ write.csv(
 # ============================================================
 
 paper_table <- data.frame(
-  `$(\\rho,\\nu)$` = sprintf(
+  `$(\\rho,\\gamma)$` = sprintf(
     "$(%.1f,%.1f)$",
     link_diagnostics$rho,
-    link_diagnostics$nu
+    link_diagnostics$gamma
   ),
   
   Arm = link_diagnostics$arm,
@@ -991,7 +1028,7 @@ if (requireNamespace("knitr", quietly = TRUE)) {
     caption = paste(
       "Finite-sample diagnostics for nominal 95\\%",
       "link-function confidence intervals at the final",
-      "inference horizon, based on 500 Monte Carlo replications.",
+      sprintf("inference horizon, based on %d Monte Carlo replications.", length(raw)),
       "Oracle coverage is computed using the true index",
       "in both the KRR estimator and its variance estimator.",
       "Bias, MC SD, and Mean SE refer to the feasible estimator.",
@@ -999,7 +1036,7 @@ if (requireNamespace("knitr", quietly = TRUE)) {
       "standardized generated-index linearization errors",
       "among covering and missed intervals, respectively."
     ),
-    label = "tab:link_inference_diagnostics"
+    label = "link_inference_diagnostics"
   )
   
   cat(latex_table)

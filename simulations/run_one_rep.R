@@ -29,7 +29,9 @@ run_one_rep <- function(
     v_matern = 2.5,
     level = 0.95,
     X = NULL,
-    deterministic_warm_start = FALSE
+    deterministic_warm_start = FALSE,
+    context_sampler = NULL,
+    feature_exponent = 0.1
 ) {
   
   # ----------------------------------------------------------
@@ -42,12 +44,19 @@ run_one_rep <- function(
   # Generate contexts if not supplied
   # ----------------------------------------------------------
   
+  # context_sampler(n) returns an n x d matrix of i.i.d. contexts; the
+  # revised simulations use the ball design (sample_ball_contexts).
+  # Without a sampler, N(0, I_d) contexts are drawn as before.
   if (is.null(X)) {
-    X <- matrix(
-      stats::rnorm(T * d),
-      nrow = T,
-      ncol = d
-    )
+    X <- if (is.null(context_sampler)) {
+      matrix(
+        stats::rnorm(T * d),
+        nrow = T,
+        ncol = d
+      )
+    } else {
+      as.matrix(context_sampler(T))
+    }
   }
   
   # ----------------------------------------------------------
@@ -319,7 +328,8 @@ run_one_rep <- function(
         l = l_matern,
         v = v_matern,
         beta_true = beta_true[[i]],
-        f_true_next = f0
+        f_true_next = f0,
+        feature_exponent = feature_exponent
       )
       
       # ------------------------------------------------------

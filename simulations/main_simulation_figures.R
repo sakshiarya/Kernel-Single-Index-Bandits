@@ -5,6 +5,10 @@
 
 library(ggplot2)
 
+# The link-function figure rebuilds the reward model from the saved settings.
+source("helper_functions.R")
+source("simulation_functions.R")
+
 # ============================================================
 # Load simulation results
 # ============================================================
@@ -78,31 +82,20 @@ theme_ksiege <- function(base_size = 11) {
 # Prepare exploration-comparison summary data
 # ============================================================
 
-prepare_exploration_data <- function(
-    obj_rho020,
-    obj_rho030
-) {
+prepare_exploration_data <- function(...) {
   
-  z1 <- obj_rho020$summary
-  z1$rho <- obj_rho020$settings$rho
-  
-  z2 <- obj_rho030$summary
-  z2$rho <- obj_rho030$settings$rho
-  
-  z <- rbind(
-    z1,
-    z2
-  )
+  z <- do.call(rbind, lapply(list(...), function(obj) {
+    zz <- obj$summary
+    zz$rho <- obj$settings$rho
+    zz
+  }))
   
   z$rho_label <- factor(
     sprintf(
       "rho == %.2f",
       z$rho
     ),
-    levels = c(
-      "rho == 0.20",
-      "rho == 0.30"
-    )
+    levels = sprintf("rho == %.2f", sort(unique(z$rho)))
   )
   
   z$arm_label <- factor(
@@ -132,10 +125,7 @@ prepare_exploration_data <- function(
 # Prepare angular-error data
 # ============================================================
 
-prepare_angle_data <- function(
-    obj_rho020,
-    obj_rho030
-) {
+prepare_angle_data <- function(...) {
   
   get_one <- function(obj) {
     
@@ -232,10 +222,7 @@ prepare_angle_data <- function(
   }
   
   
-  z <- rbind(
-    get_one(obj_rho020),
-    get_one(obj_rho030)
-  )
+  z <- do.call(rbind, lapply(list(...), get_one))
   
   
   z$rho_label <- factor(
@@ -243,10 +230,7 @@ prepare_angle_data <- function(
       "rho == %.2f",
       z$rho
     ),
-    levels = c(
-      "rho == 0.20",
-      "rho == 0.30"
-    )
+    levels = sprintf("rho == %.2f", sort(unique(z$rho)))
   )
   
   
@@ -278,15 +262,9 @@ prepare_angle_data <- function(
 # Figure 1: Index angular error
 # ============================================================
 
-plot_index_angle_gg <- function(
-    obj_rho020,
-    obj_rho030
-) {
+plot_index_angle_gg <- function(...) {
   
-  z <- prepare_angle_data(
-    obj_rho020,
-    obj_rho030
-  )
+  z <- prepare_angle_data(...)
   
   
   ggplot(
@@ -350,15 +328,9 @@ plot_index_angle_gg <- function(
 # Figure 2: Index Wald coverage
 # ============================================================
 
-plot_index_coverage_gg <- function(
-    obj_rho020,
-    obj_rho030
-) {
+plot_index_coverage_gg <- function(...) {
   
-  z <- prepare_exploration_data(
-    obj_rho020,
-    obj_rho030
-  )
+  z <- prepare_exploration_data(...)
   
   
   ggplot(
@@ -414,17 +386,12 @@ plot_index_coverage_gg <- function(
     
     coord_cartesian(
       ylim = c(
-        0.85,
+        min(0.85, floor(20 * min(z$index_cover_lo, na.rm = TRUE)) / 20),
         1.00
       )
     ) +
-    
     scale_y_continuous(
-      breaks = seq(
-        0.85,
-        1.00,
-        by = 0.05
-      )
+      breaks = seq(0, 1, by = 0.05)
     ) +
     
     labs(
@@ -441,13 +408,15 @@ plot_index_coverage_gg <- function(
 # ============================================================
 
 p_index_angle <- plot_index_angle_gg(
-  main_runs[["rho020_nu050"]],
-  main_runs[["rho030_nu050"]]
+  main_runs[["rho000_gam070"]],
+  main_runs[["rho020_gam070"]],
+  main_runs[["rho030_gam070"]]
 )
 
 p_index_coverage <- plot_index_coverage_gg(
-  main_runs[["rho020_nu050"]],
-  main_runs[["rho030_nu050"]]
+  main_runs[["rho000_gam070"]],
+  main_runs[["rho020_gam070"]],
+  main_runs[["rho030_gam070"]]
 )
 
 
@@ -486,40 +455,28 @@ ggsave(
 # regularization comparison
 #
 # rho = 0.30 fixed
-# nu = 0.30 versus 0.50
+# gamma = 0.40 (below the range of Proposition 5) versus 0.70
 # ============================================================
 
 
-prepare_regularization_data <- function(
-    obj_nu030,
-    obj_nu050
-) {
+prepare_regularization_data <- function(...) {
   
   get_one <- function(obj) {
     
     z <- obj$summary
     
-    z$nu <- obj$settings$nu
+    z$gamma <- obj$settings$gamma
     
     z
   }
   
   
-  z <- rbind(
-    get_one(obj_nu030),
-    get_one(obj_nu050)
-  )
+  z <- do.call(rbind, lapply(list(...), get_one))
   
   
-  z$nu_label <- factor(
-    sprintf(
-      "nu == %.2f",
-      z$nu
-    ),
-    levels = c(
-      "nu == 0.30",
-      "nu == 0.50"
-    )
+  z$gamma_label <- factor(
+    sprintf("gamma == %.2f", z$gamma),
+    levels = sprintf("gamma == %.2f", sort(unique(z$gamma)))
   )
   
   
@@ -535,7 +492,7 @@ prepare_regularization_data <- function(
   
   z <- z[
     order(
-      z$nu,
+      z$gamma,
       z$arm,
       z$time
     ),
@@ -551,15 +508,9 @@ prepare_regularization_data <- function(
 # Link RMSE
 # ============================================================
 
-plot_link_rmse_gg <- function(
-    obj_nu030,
-    obj_nu050
-) {
+plot_link_rmse_gg <- function(...) {
   
-  z <- prepare_regularization_data(
-    obj_nu030,
-    obj_nu050
-  )
+  z <- prepare_regularization_data(...)
   
   
   ggplot(
@@ -567,9 +518,9 @@ plot_link_rmse_gg <- function(
     aes(
       x = time,
       y = link_rmse,
-      group = nu_label,
-      colour = nu_label,
-      linetype = nu_label
+      group = gamma_label,
+      colour = gamma_label,
+      linetype = gamma_label
     )
   ) +
     
@@ -609,15 +560,9 @@ plot_link_rmse_gg <- function(
 # Link coverage
 # ============================================================
 
-plot_link_coverage_gg <- function(
-    obj_nu030,
-    obj_nu050
-) {
+plot_link_coverage_gg <- function(...) {
   
-  z <- prepare_regularization_data(
-    obj_nu030,
-    obj_nu050
-  )
+  z <- prepare_regularization_data(...)
   
   
   ggplot(
@@ -625,9 +570,9 @@ plot_link_coverage_gg <- function(
     aes(
       x = time,
       y = link_coverage,
-      group = nu_label,
-      colour = nu_label,
-      linetype = nu_label
+      group = gamma_label,
+      colour = gamma_label,
+      linetype = gamma_label
     )
   ) +
     
@@ -669,7 +614,10 @@ plot_link_coverage_gg <- function(
     ) +
     
     coord_cartesian(
-      ylim = c(0.75, 1.00)
+      ylim = c(
+        min(0.75, floor(20 * min(z$link_cover_lo, na.rm = TRUE)) / 20),
+        1.00
+      )
     ) +
     
     labs(
@@ -688,14 +636,14 @@ plot_link_coverage_gg <- function(
 # ============================================================
 
 p_link_rmse <- plot_link_rmse_gg(
-  main_runs[["rho030_nu030"]],
-  main_runs[["rho030_nu050"]]
+  main_runs[["rho030_gam040"]],
+  main_runs[["rho030_gam070"]]
 )
 
 
 p_link_coverage <- plot_link_coverage_gg(
-  main_runs[["rho030_nu030"]],
-  main_runs[["rho030_nu050"]]
+  main_runs[["rho030_gam040"]],
+  main_runs[["rho030_gam070"]]
 )
 
 
@@ -736,10 +684,7 @@ ggsave(
 # Prepare effective-sample-size data
 # ============================================================
 
-prepare_ess_data <- function(
-    obj_rho020,
-    obj_rho030
-) {
+prepare_ess_data <- function(...) {
   
   get_one <- function(obj) {
     
@@ -817,10 +762,7 @@ prepare_ess_data <- function(
   }
   
   
-  z <- rbind(
-    get_one(obj_rho020),
-    get_one(obj_rho030)
-  )
+  z <- do.call(rbind, lapply(list(...), get_one))
   
   
   z$rho_label <- factor(
@@ -828,10 +770,7 @@ prepare_ess_data <- function(
       "rho == %.2f",
       z$rho
     ),
-    levels = c(
-      "rho == 0.20",
-      "rho == 0.30"
-    )
+    levels = sprintf("rho == %.2f", sort(unique(z$rho)))
   )
   
   
@@ -863,15 +802,9 @@ prepare_ess_data <- function(
 # Effective-sample-size figure
 # ============================================================
 
-plot_ess_gg <- function(
-    obj_rho020,
-    obj_rho030
-) {
+plot_ess_gg <- function(...) {
   
-  z <- prepare_ess_data(
-    obj_rho020,
-    obj_rho030
-  )
+  z <- prepare_ess_data(...)
   
   
   ggplot(
@@ -930,8 +863,9 @@ plot_ess_gg <- function(
 
 
 p_ess <- plot_ess_gg(
-  main_runs[["rho020_nu050"]],
-  main_runs[["rho030_nu050"]]
+  main_runs[["rho000_gam070"]],
+  main_runs[["rho020_gam070"]],
+  main_runs[["rho030_gam070"]]
 )
 
 
@@ -1063,46 +997,26 @@ plot_wald_qq_gg <- function(obj) {
 
 
 # ============================================================
-# Create QQ figures
+# Create and save Wald QQ figures, one per exploration schedule
 # ============================================================
 
-p_wald_qq_rho020 <- plot_wald_qq_gg(
-  main_runs[["rho020_nu050"]]
-)
-
-p_wald_qq_rho030 <- plot_wald_qq_gg(
-  main_runs[["rho030_nu050"]]
-)
-
-
-# ============================================================
-# Save QQ figures
-# ============================================================
-
-ggsave(
-  filename = file.path(
-    fig_root,
-    "index_wald_qq_rho020.pdf"
-  ),
-  plot = p_wald_qq_rho020,
-  device = grDevices::cairo_pdf,
-  width = 6.5,
-  height = 3.6,
-  units = "in"
-)
-
-
-ggsave(
-  filename = file.path(
-    fig_root,
-    "index_wald_qq_rho030.pdf"
-  ),
-  plot = p_wald_qq_rho030,
-  device = grDevices::cairo_pdf,
-  width = 6.5,
-  height = 3.6,
-  units = "in"
-)
+for (nm in intersect(
+  c("rho000_gam070", "rho020_gam070", "rho030_gam070"),
+  names(main_runs)
+)) {
+  ggsave(
+    filename = file.path(
+      fig_root,
+      sprintf("index_wald_qq_rho%03d.pdf",
+              round(100 * main_runs[[nm]]$settings$rho))
+    ),
+    plot = plot_wald_qq_gg(main_runs[[nm]]),
+    device = grDevices::cairo_pdf,
+    width = 6.5,
+    height = 3.6,
+    units = "in"
+  )
+}
 
 
 # ============================================================
@@ -1203,28 +1117,26 @@ plot_link_qq_gg <- function(obj) {
 }
 
 
-p_link_qq_nu030 <- plot_link_qq_gg(
-  main_runs[["rho030_nu030"]]
-)
+# ============================================================
+# Link Z QQ figures, one per regularization schedule (rho = 0.30)
+# ============================================================
 
-p_link_qq_nu050 <- plot_link_qq_gg(
-  main_runs[["rho030_nu050"]]
-)
+for (nm in intersect(c("rho030_gam040", "rho030_gam070"), names(main_runs))) {
+  ggsave(
+    file.path(
+      fig_root,
+      sprintf("link_z_qq_gam%03d.pdf",
+              round(100 * main_runs[[nm]]$settings$gamma))
+    ),
+    plot_link_qq_gg(main_runs[[nm]]),
+    device = grDevices::cairo_pdf,
+    width = 6.5,
+    height = 3.6,
+    units = "in"
+  )
+}
 
-
-ggsave(
-  file.path(
-    fig_root,
-    "link_z_qq_nu030.pdf"
-  ),
-  p_link_qq_nu030,
-  device = grDevices::cairo_pdf,
-  width = 6.5,
-  height = 3.6,
-  units = "in"
-)
-
-z_extreme <- main_runs[["rho030_nu050"]]$long |>
+z_extreme <- main_runs[["rho030_gam070"]]$long |>
   dplyr::filter(
     time == max(time),
     abs(link_z) > 5
@@ -1252,54 +1164,37 @@ z_extreme <- main_runs[["rho030_nu050"]]$long |>
 
 z_extreme
 
-ggsave(
-  file.path(
-    fig_root,
-    "link_z_qq_nu050.pdf"
-  ),
-  p_link_qq_nu050,
-  device = grDevices::cairo_pdf,
-  width = 6.5,
-  height = 3.6,
-  units = "in"
-)
-
-
 
 library(ggplot2)
 library(dplyr)
 
 # ============================================================
-# Prepare regret data
+# Prepare regret data (all configurations)
 # ============================================================
 
-regret_plot_data <- bind_rows(
-  main_runs[["rho020_nu050"]]$regret_summary |>
-    mutate(setting_id = "rho020_nu050"),
-  
-  main_runs[["rho030_nu050"]]$regret_summary |>
-    mutate(setting_id = "rho030_nu050"),
-  
-  main_runs[["rho030_nu030"]]$regret_summary |>
-    mutate(setting_id = "rho030_nu030")
-)
+regret_plot_data <- bind_rows(lapply(names(main_runs), function(nm) {
+  main_runs[[nm]]$regret_summary |>
+    mutate(
+      setting_id = nm,
+      rho = main_runs[[nm]]$settings$rho,
+      gamma = main_runs[[nm]]$settings$gamma
+    )
+}))
+
+setting_levels <- names(main_runs)[order(
+  sapply(main_runs, function(o) o$settings$rho),
+  -sapply(main_runs, function(o) o$settings$gamma)
+)]
 
 regret_plot_data$setting_id <- factor(
   regret_plot_data$setting_id,
-  levels = c(
-    "rho020_nu050",
-    "rho030_nu050",
-    "rho030_nu030"
-  ),
-  labels = c(
-    "\u03c1 = 0.20, \u03bd = 0.50",
-    "\u03c1 = 0.30, \u03bd = 0.50",
-    "\u03c1 = 0.30, \u03bd = 0.30"
-  )
+  levels = setting_levels,
+  labels = sapply(setting_levels, function(nm) sprintf(
+    "\u03c1 = %.2f, \u03b3 = %.2f",
+    main_runs[[nm]]$settings$rho,
+    main_runs[[nm]]$settings$gamma
+  ))
 )
-
-
-
 
 # ============================================================
 # Plot
@@ -1335,6 +1230,11 @@ p_regret <- ggplot(
   theme(
     legend.position = "bottom",
     legend.box = "horizontal"
+  ) +
+  guides(
+    color = guide_legend(nrow = 2),
+    linetype = guide_legend(nrow = 2),
+    fill = guide_legend(nrow = 2)
   )
 
 
@@ -1351,3 +1251,46 @@ ggsave(
 )
 
 
+# ============================================================
+# Link functions f_1 and f_2 (Figure S.1)
+#
+# f_i = Sigma_i f~_i, rebuilt from the coefficients saved with the
+# replications, and plotted over the support of the index.
+# ============================================================
+
+s0 <- main_runs[[1]]$settings
+reward_plot <- make_source_link_reward_model(
+  beta_true = s0$beta_true,
+  d = s0$d,
+  phi = s0$phi,
+  Sigma_X = s0$Sigma_X,
+  centers = s0$reward_info$centers,
+  coefs = s0$reward_info$coefs,
+  sigma_kernel = s0$reward_info$sigma_kernel
+)
+
+link_plot_data <- do.call(rbind, lapply(seq_len(s0$L), function(i) {
+  half <- reward_plot$info$index_half_width[i]
+  u <- seq(-half, half, length.out = 401)
+  data.frame(u = u, value = reward_plot$links[[i]](u),
+             arm = sprintf("f[%d]", i))
+}))
+
+p_links <- ggplot(
+  link_plot_data,
+  aes(x = u, y = value, colour = arm, linetype = arm)
+) +
+  geom_line(linewidth = 0.8) +
+  scale_colour_discrete(labels = scales::label_parse()) +
+  scale_linetype_discrete(labels = scales::label_parse()) +
+  labs(x = expression(u), y = "Link function") +
+  theme_ksiege()
+
+ggsave(
+  file.path(fig_root, "link_functions.pdf"),
+  plot = p_links,
+  device = grDevices::cairo_pdf,
+  width = 5,
+  height = 3.6,
+  units = "in"
+)

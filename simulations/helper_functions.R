@@ -124,6 +124,55 @@ make_gaussian_score <- function(mu, Sigma) {
   }
 }
 
+# ------------------------------------------------------------
+# Compact (ball) context design used in the revised simulations
+# ------------------------------------------------------------
+#
+# Z has density proportional to (1 - ||z||^2)^phi on the unit ball of R^d,
+# which is the design of Lemma S.6 in the Supplement.  The contexts are
+#
+#   X = r Z R,
+#
+# where r = sqrt(d + 2 phi + 2) makes Cov(r Z) = I_d and R is an upper
+# triangular matrix with R^T R = Sigma_X (R = I_d in the main study).
+# Thus X has mean zero and covariance Sigma_X, as in the earlier Gaussian
+# design, but it has compact support and its density
+#
+#   p(x) proportional to {1 - x^T Sigma_X^{-1} x / r^2}^phi
+#
+# vanishes on the boundary, as Proposition 1 requires.  Rescaling the unit
+# ball by r is equivalent to using the Gaussian kernel with bandwidth 1/r on
+# the unit ball, so Lemma S.6 applies unchanged.
+
+ball_radius <- function(d, phi) {
+  sqrt(d + 2 * phi + 2)
+}
+
+# Draw n contexts: Z = sqrt(B) * direction, with B ~ Beta(d/2, phi + 1)
+# and the direction uniform on the unit sphere.
+sample_ball_contexts <- function(n, d, phi, Sigma_X = diag(d)) {
+  r <- ball_radius(d, phi)
+  G <- matrix(stats::rnorm(n * d), nrow = n, ncol = d)
+  G <- G / sqrt(rowSums(G^2))
+  Z <- G * sqrt(stats::rbeta(n, d / 2, phi + 1))
+  (r * Z) %*% chol(Sigma_X)
+}
+
+# Known score of the ball design:
+#   S(x) = -grad log p(x) = 2 phi Sigma_X^{-1} x / (r^2 - x^T Sigma_X^{-1} x).
+make_ball_score <- function(d, phi, Sigma_X = diag(d)) {
+  r <- ball_radius(d, phi)
+  Sigma_inv <- solve(Sigma_X)
+  function(X) {
+    X <- as.matrix(X)
+    if (ncol(X) != d) stop("X and the ball-design score have incompatible dimensions.")
+    XS <- X %*% Sigma_inv
+    qf <- rowSums(XS * X)
+    if (any(qf >= r^2)) stop("A context lies outside the support of the ball design.")
+    XS * (2 * phi / (r^2 - qf))
+  }
+}
+
 # Retained only as a practical sensitivity option.  The revised theory used
 # for the main simulations treats S(X) as known; using this plug-in score adds
 # another nuisance-estimation layer not represented in the stated CLTs.
@@ -428,10 +477,29 @@ regularized_inverse_direction <- function(fit, u_x, numerical_ridge = 1e-10) {
     d1_to_x - as.numeric(D1_active %*% (fit$w * v_active)) / fit$t
   ) / fit$lambda_t
   
+  # Value of v_x at u_x, which equals ||A_hat^{-1/2} K_{u_x}||_K^2:
+  # lambda v(u_x) = K(u_x,u_x) - (1/t) sum_r w_r v(U_r) K(u_x,U_r).
+  k_xx <- as.numeric(kernel_matrix_1d(
+    u_x, u_x, fit$kernel, fit$sigma, fit$l, fit$v
+  ))
+  v_at_x <- (k_xx - sum(fit$w * v_active * k_active) / fit$t) / fit$lambda_t
+
   list(
     u_x = as.numeric(u_x),
     k_active = k_active,
     v_active = v_active,
-    vprime_active = vprime_active
+    vprime_active = vprime_active,
+    v_at_x = v_at_x
   )
+}
+
+# Plug-in effective dimension N_hat(lambda) = tr{Sigma_hat (Sigma_hat + lambda I)^{-1}},
+# where Sigma_hat = t^{-1} sum_s I(A_s=i)/p_{s,i} K_{U_s} (x) K_{U_s}.
+# The nonzero eigenvalues of Sigma_hat are those of t^{-1} Q K Q.
+effective_dimension_hat <- function(fit) {
+  q <- sqrt(fit$w)
+  mu <- eigen(fit$K * outer(q, q) / fit$t, symmetric = TRUE,
+              only.values = TRUE)$values
+  mu <- pmax(mu, 0)
+  sum(mu / (mu + fit$lambda_t))
 }
